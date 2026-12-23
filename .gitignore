@@ -1,0 +1,31 @@
+# --- environments ---
+.venv/
+.venv-vllm/
+.venv-rl/
+__pycache__/
+*.egg-info/
+*.pyc
+
+# --- large artifacts (do NOT publish) ---
+checkpoints/
+results/
+logs/
+versions/
+diag/
+*.safetensors
+*.bin
+
+# --- data (redistribute from original sources) ---
+data/*
+!data/README.md
+
+# --- personal infra / non-anonymous ---
+scripts/slack_watcher.sh
+scripts/*_bg.sh
+scripts/*_loop.sh
+*.log
+scratchpad*
+solve_result.txt
+
+# --- os ---
+.DS_Store
