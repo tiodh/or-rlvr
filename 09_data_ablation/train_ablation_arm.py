@@ -7,8 +7,8 @@ Usage:
   MODEL_FAMILY=qwen .venv-rl/bin/python 09_data_ablation/train_ablation_arm.py \
     --arm data/ablation_3k/arm2.jsonl --output_dir checkpoints/abl_arm2 --config config_instruct.yaml
 """
-import sys, json, yaml, argparse
-sys.path.insert(0, "/home/tio/Documents/sirl-pgrpo")
+import os, sys, json, yaml, argparse
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import orlib.data.dataset as ds
 import orlib.training.sft as sm
 

@@ -29,7 +29,7 @@ Usage (pilot, 50 problems):
   .venv-rl/bin/python 09_data_ablation/build_ablation.py --self_test
 """
 import os, sys, re, json, time, random, argparse
-sys.path.insert(0, "/home/tio/Documents/sirl-pgrpo")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from orlib.reward.solver import SCIPSandbox
 from orlib.data.dataset import build_completion  # existing template -> arm1
 

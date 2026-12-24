@@ -4,7 +4,7 @@ Tulis results/metrics/<tag>_val_fa_rows.jsonl : {i, correct}
 """
 import json, sys, os
 from concurrent.futures import ProcessPoolExecutor
-sys.path.insert(0, "/home/tio/Documents/sirl-pgrpo")
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from orlib.reward.solver import SCIPSandbox
 SB = SCIPSandbox(timeout=30)
 DATA = json.load(open("data/resocratic_29k_final.json"))

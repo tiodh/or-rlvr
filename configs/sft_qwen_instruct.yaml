@@ -1,0 +1,46 @@
+# Main SFT run (starting point of R0, R1, R2).
+# Trains on 95% of the FULL ReSocratic-29k corpus: 27,705 of 29,164 items.
+# SFT does not read the answer key, so the raw file is used here. RLVR needs the
+# key and takes its prompts from the audited 22,290-item file.
+model:
+  name: "Qwen/Qwen2.5-7B-Instruct"
+  max_seq_length: 4096
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_compute_dtype: "bfloat16"
+  bnb_4bit_use_double_quant: true
+lora:
+  r: 64
+  lora_alpha: 128
+  use_rslora: true
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  lora_dropout: 0.05
+  bias: "none"
+data:
+  resocratic_path: "./data/resocratic_29k.json"
+  filter_pass_rate_threshold: 0.80
+  filter_k_samples: 10
+  train_split: 0.95
+  val_split: 0.05
+sft:
+  output_dir: "./checkpoints/sft_instruct"
+  num_epochs: 1
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-5
+  warmup_ratio: 0.05
+  save_steps: 250
+  eval_steps: 250
+  logging_steps: 10
+system:
+  cpu_affinity: "0-11"
+  disabled_cores: [12, 13]
+  num_cpu_workers: 4

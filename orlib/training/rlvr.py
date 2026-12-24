@@ -181,6 +181,8 @@ def run_rlvr(cfg: dict, sft_checkpoint: str = None, resume_from: str = None):
 
     grpo_config = GRPOConfig(
         output_dir=rlvr_cfg["output_dir"],
+        seed=rlvr_cfg.get("seed", 42),
+        data_seed=rlvr_cfg.get("seed", 42),
         max_steps=rlvr_cfg["num_steps"],
         per_device_train_batch_size=rlvr_cfg["per_device_batch_size"],
         gradient_accumulation_steps=rlvr_cfg["gradient_accumulation_steps"],

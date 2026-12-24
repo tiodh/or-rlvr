@@ -32,9 +32,9 @@ import mlflow
 
 MLF_TRACKING = os.environ.get("MLFLOW_TRACKING_URI", "http://100.79.44.10:5500")
 
-from or_rlvr.data.dataset import build_prompt
-from or_rlvr.evaluation.benchmarks import _extract_ground_truth
-from or_rlvr.reward.solver import SCIPSandbox
+from orlib.data.dataset import build_prompt
+from orlib.evaluation.benchmarks import _extract_ground_truth
+from orlib.reward.solver import SCIPSandbox
 
 BENCHMARKS = ["nl4opt", "mamo_easy", "mamo_complex", "industryor", "optibench", "optmath"]
 # status SCIP -> level taxonomy (benchmark: L6 tak mungkin, mentok L5)
@@ -122,7 +122,7 @@ def gen_and_classify_openai(items, model_name, max_new, sandbox, workers=8, mlf=
     demo=(q,a) -> 1-shot (contoh sbg giliran user/assistant sebelum soal). Butuh OPENAI_API_KEY."""
     from openai import OpenAI
     from concurrent.futures import ThreadPoolExecutor
-    from or_rlvr.data.dataset import SYSTEM_PROMPT
+    from orlib.data.dataset import SYSTEM_PROMPT
     client = OpenAI()  # baca OPENAI_API_KEY dari env
 
     def one(item):

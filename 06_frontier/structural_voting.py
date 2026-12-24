@@ -1,17 +1,17 @@
 """Structural voting: generate N=8 (simpan teks), capture struktur, vote consensus.
 Banding: greedy vs value-voting vs structural-voting (filter outlier)."""
 import os, sys, json, random, collections
-sys.path.insert(0,"/home/tio/Documents/sirl-pgrpo")
+sys.path.insert(0,os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import vllm
 _o=vllm.LLM.__init__
 vllm.LLM.__init__=lambda self,*a,**k:_o(self,*a,**{**k,"enforce_eager":True})
 import yaml
 from vllm import SamplingParams, TokensPrompt
-from or_rlvr.inference.vllm_engine import VLLMEngine
-from or_rlvr.reward.solver import SCIPSandbox
-from or_rlvr.reward.structure import capture_structure
-from or_rlvr.evaluation.benchmarks import load_benchmark
-from or_rlvr.data.dataset import build_prompt
+from orlib.inference.vllm_engine import VLLMEngine
+from orlib.reward.solver import SCIPSandbox
+from orlib.reward.structure import capture_structure
+from orlib.evaluation.benchmarks import load_benchmark
+from orlib.data.dataset import build_prompt
 cfg=yaml.safe_load(open("config_eval_graded.yaml"))
 BEN=["nl4opt","mamo_easy","optibench","industryor","mamo_complex","optmath"]
 random.seed(0); flat=[]

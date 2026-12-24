@@ -17,9 +17,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import yaml
 
-from or_rlvr.inference.vllm_engine import VLLMEngine
-from or_rlvr.data.dataset import build_prompt
-from or_rlvr.evaluation.benchmarks import load_benchmark
+from orlib.inference.vllm_engine import VLLMEngine
+from orlib.data.dataset import build_prompt
+from orlib.evaluation.benchmarks import load_benchmark
 
 CFG = "config_instruct.yaml"
 CKPT = "checkpoints/rlvr_instruct_graded/final"   # RLVR R0 (adapter LoRA)

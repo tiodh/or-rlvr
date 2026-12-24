@@ -6,10 +6,10 @@ gpt-4o with the identical FA scorer -> apple-to-apple, contamination-free ceilin
 Run: .venv-rl/bin/python scripts/rescore_clean.py
 """
 import os, sys, json, collections
-sys.path.insert(0, "/home/tio/Documents/sirl-pgrpo")
-os.chdir("/home/tio/Documents/sirl-pgrpo")
-from or_rlvr.reward.solver import SCIPSandbox
-from or_rlvr.evaluation.benchmarks import _extract_ground_truth
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.chdir(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from orlib.reward.solver import SCIPSandbox
+from orlib.evaluation.benchmarks import _extract_ground_truth
 import yaml
 
 sb = SCIPSandbox(timeout=10)
