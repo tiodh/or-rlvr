@@ -1,0 +1,108 @@
+# R1: additive reward 0.5 format + 1 execution + 2 correct.
+# Same SFT model, 708 prompts, and GRPO settings as R0 (config_instruct.yaml).
+model:
+  name: Qwen/Qwen2.5-7B-Instruct
+  max_seq_length: 4096
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_compute_dtype: bfloat16
+  bnb_4bit_use_double_quant: true
+lora:
+  r: 64
+  lora_alpha: 128
+  use_rslora: true
+  target_modules:
+  - q_proj
+  - k_proj
+  - v_proj
+  - o_proj
+  - gate_proj
+  - up_proj
+  - down_proj
+  lora_dropout: 0.05
+  bias: none
+data:
+  resocratic_path: ./data/resocratic_29k_final.json
+  filter_pass_rate_threshold: 0.8
+  filter_k_samples: 10
+  train_split: 0.95
+  val_split: 0.05
+sft:
+  output_dir: ./checkpoints/sft_instruct
+  num_epochs: 1
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-05
+  warmup_ratio: 0.05
+  save_steps: 250
+  eval_steps: 250
+  logging_steps: 10
+rlvr:
+  output_dir: ./checkpoints/rlvr_ablation_r1
+  sft_checkpoint: ./checkpoints/sft_instruct/final
+  num_steps: 1000
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 10
+  learning_rate: 1.0e-06
+  num_generations: 10
+  temperature: 1.2
+  max_completion_length: 4096
+  use_vllm: true
+  vllm_mode: colocate
+  vllm_gpu_memory_utilization: 0.4
+  vllm_enable_sleep_mode: true
+  vllm_max_model_length: 5120
+  save_steps: 50
+  eval_steps: 50
+  logging_steps: 10
+  beta: 0.0
+  prompt_path: ./data/rlvr_prompts_filtered.json
+reward:
+  timeout_seconds: 30
+  levels:
+    L0_format: 0.0
+    L1_syntax: 0.1
+    L2_execution: 0.2
+    L3_infeasible: 0.4
+    L4_wrong_value: 0.6
+    L5_correct: 0.8
+    L6_formula_match: 1.0
+  tolerance: 1.0e-06
+evaluation:
+  benchmarks:
+  - name: optibench
+    path: ./data/benchmarks/optibench.json
+  - name: nl4opt
+    path: ./data/benchmarks/nl4opt.json
+  - name: mamo_easy
+    path: ./data/benchmarks/mamo_easy.json
+  - name: mamo_complex
+    path: ./data/benchmarks/mamo_complex.json
+  - name: industryor
+    path: ./data/benchmarks/industryor.json
+  - name: optmath
+    path: ./data/benchmarks/optmath.json
+  output_dir: ./results
+  num_samples: null
+  max_new_tokens: 8192
+  vllm_max_model_len: 9216
+  pass_at_k: 1
+  backend: vllm
+  vllm_python: ./.venv-vllm/bin/python
+  vllm_tag: ablation_r1
+checkpoint:
+  resume_dir: ./checkpoints/pipeline_state_ablation_r1.json
+system:
+  cpu_affinity: 0-11
+  disabled_cores:
+  - 12
+  - 13
+  num_cpu_workers: 4
+reward_additive:
+  w_format: 0.5
+  w_exec: 1.0
+  w_accur: 2.0
+  w_bonus: 1.0
+  use_bonus: false
+  workers: 8

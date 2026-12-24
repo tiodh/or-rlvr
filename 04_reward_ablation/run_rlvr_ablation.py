@@ -1,6 +1,6 @@
 """
 Jalankan RLVR ABLATION (R1/R2/R3) — terpisah dari run_rlvr.py (R0).
-Usage: python scripts/run_rlvr_ablation.py --config config_ablation_r1.yaml
+Usage: python 04_reward_ablation/run_rlvr_ablation.py --config configs/rlvr_r1.yaml
 """
 import argparse
 import os
@@ -9,13 +9,13 @@ import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from or_rlvr.training.rlvr_ablation import run_rlvr_ablation
-from or_rlvr.utils.cpu_affinity import set_cpu_affinity
+from orlib.training.rlvr_ablation import run_rlvr_ablation
+from orlib.utils.cpu_affinity import set_cpu_affinity
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="config_ablation_r1.yaml")
+    ap.add_argument("--config", default="configs/rlvr_r1.yaml")
     ap.add_argument("--sft-checkpoint", default=None)
     ap.add_argument("--resume-from", default=None)
     args = ap.parse_args()

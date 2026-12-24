@@ -23,14 +23,14 @@ import yaml  # noqa: E402
 import torch  # noqa: E402
 from transformers import AutoModelForCausalLM, AutoTokenizer  # noqa: E402
 
-from or_rlvr.data.dataset import build_prompt, get_solution  # noqa: E402
-from or_rlvr.reward.graded import GradedRewardFunction, RewardConfig  # noqa: E402
+from orlib.data.dataset import build_prompt, get_solution  # noqa: E402
+from orlib.reward.graded import GradedRewardFunction, RewardConfig  # noqa: E402
 
 OUT = "logs/reward_dist.json"
 
 
 def build_reward_fn(cfg):
-    # IDENTIK dgn or_rlvr.training.rlvr.build_reward_fn (tanpa import trl)
+    # IDENTIK dgn orlib.training.rlvr.build_reward_fn (tanpa import trl)
     return GradedRewardFunction(config=RewardConfig(**cfg["reward"]["levels"]),
                                 timeout=cfg["reward"]["timeout_seconds"])
 

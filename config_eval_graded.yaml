@@ -1,0 +1,157 @@
+model:
+  name: "Qwen/Qwen2.5-7B-Instruct"   # ABLATION: general Instruct (bukan Coder) -- isolasi variabel backbone
+  max_seq_length: 4096           # tokenizer Qwen2.5 sama dgn Coder -> panjang token ~identik, 0% truncation
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_compute_dtype: "bfloat16"
+  bnb_4bit_use_double_quant: true
+
+lora:
+  r: 64
+  lora_alpha: 128
+  use_rslora: true
+  target_modules:
+    - q_proj
+    - k_proj
+    - v_proj
+    - o_proj
+    - gate_proj
+    - up_proj
+    - down_proj
+  lora_dropout: 0.05
+  bias: "none"
+
+data:
+  # Data BERSIH: 23.970 item (dari 29.164). Kunci jawaban = eksekusi kode contoh
+  # APA ADANYA (dataset tidak diubah); item ill-posed & rusak sudah disaring.
+  # Lihat scripts/finalize_ground_truth.py + data/gt_final_audit.json.
+  # JANGAN kembali ke resocratic_29k.json: tak punya kunci -> reward buta.
+  resocratic_path: "./data/resocratic_29k_final.json"
+  filter_pass_rate_threshold: 0.80   # Less-is-More
+  filter_k_samples: 10
+  train_split: 0.95
+  val_split: 0.05
+
+sft:
+  output_dir: "./checkpoints/sft_instruct"   # ABLATION: terpisah dari ./checkpoints/sft (Coder)
+  num_epochs: 1                  # identik dgn run Coder untuk perbandingan apple-to-apple
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 2.0e-5
+  warmup_ratio: 0.05
+  save_steps: 250                # diperkecil 500->250 utk tahan-reboot (rugi maks ~30mnt); tak ubah dinamik training
+  eval_steps: 250                # harus = save_steps krn load_best_model_at_end=True
+  logging_steps: 10
+
+rlvr:
+  # ARM 1 = GRADED PENUH (dengan L6). Pembanding untuk ablation L6 (arm 2 = tanpa L6).
+  output_dir: "./checkpoints/rlvr_instruct_graded"
+  sft_checkpoint: "./checkpoints/sft_instruct/final"
+  # Prompt TERSARING (708 item, tiap grup rollout memberi gradien).
+  # scripts/filter_rlvr_prompts.py; 2500 disaring @temp1.2/k4 -> 708 lolos (28,3%).
+  # null/hapus -> jatuh ke data penuh 22.290 (banyak putaran bergradien-nol).
+  prompt_path: "./data/rlvr_prompts_filtered.json"
+  num_steps: 1000
+  per_device_batch_size: 1
+  # WAJIB kelipatan num_generations. TRL: steps_per_generation defaults ke
+  # gradient_accumulation_steps, lalu generation_batch_size = per_device * procs *
+  # steps_per_generation = 1*1*N, dan grpo_config.py:975 menolak kalau
+  # generation_batch_size % num_generations != 0. Nilai lama (4) dgn num_generations=10
+  # -> 4 % 10 = 4 -> ValueError saat startup. 10 -> satu grup utuh per langkah optimizer.
+  gradient_accumulation_steps: 10
+  learning_rate: 1.0e-6
+  num_generations: 10          # ukuran grup GRPO (advantage dihitung relatif dlm grup)
+  # 1.2 dari ablation 2026-07-13 (scripts/probe_reward_dist.py, 30 soal identik x 8 rollout).
+  # Di 0.9 hanya 20% grup rollout yang memberi gradien (80% GPU sia-sia: model sudah
+  # HAFAL data training -- 95,8% benar). Di 1.2 naik ke 43,3%.
+  # BUKAN dinaikkan lagi ke 1.4 (63,3%) meski grup campurnya lebih banyak: L4
+  # (jawaban salah tapi format+eksekusi benar = keraguan BERMAKNA) MENTOK di 14 pada
+  # 1.2 DAN 1.4. Kenaikan 43->63% seluruhnya dari rollout RUSAK (L0+L1+L2: 8 -> 34;
+  # L0 format-error 0 -> 15). Di 1.4 model bukan ragu, tapi MENGOCEH -- GRPO cuma
+  # belajar melawan derau yang kita suntikkan sendiri.
+  temperature: 1.2
+  # HARUS = evaluation.max_new_tokens. Dulu dihitung max_seq_length//2 = 2048 ->
+  # optmath 76,5% & mamo_complex 46,0% rollout kepotong -> reward L0 seragam ->
+  # advantage GRPO = 0 -> gradien nol di soal sulit. Lihat CHANGELOG 2026-07-12.
+  max_completion_length: 4096
+
+  # --- Rollout pakai vLLM (mode colocate: trainer + engine satu proses, satu GPU) ---
+  # Tanpa ini rollout jalan di HF .generate() ~27 tok/dtk -> 1 epoch berhari-hari.
+  # TRL mendeteksi bnb Linear4bit di policy -> otomatis quantization="bitsandbytes"
+  # ke vLLM (vllm_generation.py:337-344) -> bobot vLLM 4-bit (~5,5GB), BUKAN bf16
+  # (15,2GB). Itulah yang membuat colocate muat di 24GB bersama model training.
+  # Catatan on-policy: rollout nf4 memang BENAR di sini -- policy yg dioptimasi
+  # adalah model 4-bit itu sendiri. bf16 hanya dipakai saat EVAL (deploy-time).
+  use_vllm: true
+  vllm_mode: "colocate"
+  vllm_gpu_memory_utilization: 0.40   # smoke pasca-tambalan OK di 0.40 (13,3/23,5GB); 0.35 dulu OOM
+  vllm_enable_sleep_mode: true        # offload bobot/KV vLLM saat langkah optimizer
+  # prompt + max_completion_length harus muat. Diukur dari data (3000 sampel acak):
+  # prompt maks 751 token + jawaban maks 4096 = 4847. 5120 memberi buffer ~270.
+  # Sebelumnya 8192 = hampir 2x kebutuhan; itu bukan sekadar boros -- max_model_length
+  # menentukan cadangan KV cache per sequence, dan dgn 10 rollout paralel pemborosan
+  # itu ikut menyumbang OOM smoke test (kurang 2,32GB).
+  vllm_max_model_length: 5120
+  save_steps: 50
+  eval_steps: 50
+  logging_steps: 10
+  beta: 0.0
+
+reward:
+  timeout_seconds: 30
+  levels:
+    L0_format: 0.0
+    L1_syntax: 0.1
+    L2_execution: 0.2
+    L3_infeasible: 0.4
+    L4_wrong_value: 0.6
+    L5_correct: 0.8
+    L6_formula_match: 1.0
+  tolerance: 1.0e-6
+
+evaluation:
+  benchmarks:
+    - name: "optibench"
+      path: "./data/benchmarks/optibench.json"
+    - name: "nl4opt"
+      path: "./data/benchmarks/nl4opt.json"
+    - name: "mamo_easy"
+      path: "./data/benchmarks/mamo_easy.json"
+    - name: "mamo_complex"
+      path: "./data/benchmarks/mamo_complex.json"
+    - name: "industryor"
+      path: "./data/benchmarks/industryor.json"
+    - name: "optmath"
+      path: "./data/benchmarks/optmath.json"
+  output_dir: "./results"
+  num_samples: null
+  # 8192 (2026-07-16). Bukti: SELURUH 116 format_error di eval arm-1 adalah TRUNCATION
+  # (n_tok mentok tepat 4096; teks putus di tengah addCons), BUKAN model salah format.
+  # Terkonsentrasi di benchmark sulit: optmath 62/166 (37,3%), mamo_complex 52/211 (24,6%);
+  # NOL di optibench/nl4opt. Artinya 114 soal itu GAGAL OTOMATIS berapa pun bagusnya model
+  # -> mamo_complex mustahil bergerak. Angka agregat lama ("5,6% truncation") menyembunyikan
+  # konsentrasi ini karena dirata-rata ke seluruh 2023 soal.
+  max_new_tokens: 8192
+  vllm_max_model_len: 9216   # prompt maks ~900 + 8192 = 9092. Window HARUS >= itu.
+  pass_at_k: 1
+  # Mesin generasi. vllm = bf16 + continuous batching: ~61x lebih cepat DAN lebih
+  # akurat drpd hf (nf4 = kuantisasi lossy; micro-avg Instruct 44.49% -> 51.71%).
+  # hf dipertahankan hanya sbg referensi historis. JANGAN campur angka hf & vllm.
+  backend: "vllm"                        # hf | vllm
+  vllm_python: "./.venv-rl/bin/python" # venv terpisah: vLLM butuh torch 2.11, training 2.12
+  # WAJIB null saat eval checkpoint BARU (RLVR): kalau diisi "instruct", evaluator
+  # memakai ULANG generasi checkpoint SFT lama -> melaporkan skor SFT, bukan RLVR.
+  # Diisi "rlvr_graded_8k" utk run 8192: vllm_full_eval.py MELEWATI benchmark yang
+  # <tag>/<bench>.jsonl-nya sudah ada -> tanpa tag baru, generasi 4096 dipakai ulang
+  # dan hasilnya identik (uji jadi sia-sia). Generasi 4096 ada di versions/2026-07-16_*.
+  vllm_tag: "graded_1000_8k"
+
+checkpoint:
+  resume_dir: "./checkpoints/pipeline_state_instruct.json"
+
+system:
+  cpu_affinity: "0-11"
+  disabled_cores: [12, 13]
+  num_cpu_workers: 4

@@ -3,7 +3,15 @@ Dataset loader untuk ReSocratic-29k.
 Format tiap item: {"question": str, "solution": str, "code": str, "answer": float}
 """
 import json
+import os
 from torch.utils.data import Dataset
+
+# Model family switches the chat-template wrapper (default qwen -> unchanged behaviour).
+# Set MODEL_FAMILY=llama for Llama-3.x. The [REASONING][FORMULA][CODE] CONTENT is identical;
+# only the chat wrapper + turn-end token differ.
+_FAMILY = os.environ.get("MODEL_FAMILY", "qwen").lower()
+_TURN_END = {"llama": "<|eot_id|>",
+             "deepseek": "<｜end▁of▁sentence｜>"}.get(_FAMILY, "<|im_end|>")
 
 
 SYSTEM_PROMPT = """You are an expert Operations Research solver.
@@ -24,7 +32,15 @@ Structure your response in exactly three parts:
 
 
 def build_prompt(question: str) -> str:
-    """Qwen2.5 chat-template prompt yang berakhir di giliran assistant."""
+    """Chat-template prompt ending at the assistant turn (model-family aware)."""
+    if _FAMILY == "llama":
+        return ("<|begin_of_text|><|start_header_id|>system<|end_header_id|>\n\n"
+                f"{SYSTEM_PROMPT}<|eot_id|><|start_header_id|>user<|end_header_id|>\n\n"
+                f"{question}<|eot_id|><|start_header_id|>assistant<|end_header_id|>\n\n")
+    if _FAMILY == "deepseek":
+        # deepseek-math-7b-instruct: BOS + raw system prefix + User/Assistant turns
+        return (f"<｜begin▁of▁sentence｜>{SYSTEM_PROMPT}\n\n"
+                f"User: {question}\n\nAssistant: ")
     return (f"<|im_start|>system\n{SYSTEM_PROMPT}<|im_end|>\n"
             f"<|im_start|>user\n{question}<|im_end|>\n"
             f"<|im_start|>assistant\n")
@@ -60,7 +76,7 @@ def build_completion(item: dict) -> str:
 
     return (f"[REASONING]\n{reasoning}\n[/REASONING]\n"
             f"[FORMULA]\n{formula}\n[/FORMULA]\n"
-            f"[CODE]\n```python\n{code}\n```\n[/CODE]<|im_end|>")
+            f"[CODE]\n```python\n{code}\n```\n[/CODE]{_TURN_END}")
 
 
 class ReSocraticDataset(Dataset):
@@ -138,7 +154,7 @@ def build_rlvr_hf_dataset(data: list, require_ground_truth: bool = True):
     training terlihat normal, model justru memburuk.
 
     Kunci jawaban dibangun oleh 01_training_data/build_ground_truth.py + finalize_ground_truth.py
-    -> data/resocratic_29k_final.json (23.970 item, kunci dari eksekusi kode contoh
+    -> data/resocratic_29k_final.json (22.290 item, kunci dari eksekusi kode contoh
     APA ADANYA; item ill-posed sudah disaring). Pakai file ITU, bukan yang mentah.
     """
     from datasets import Dataset as HFDataset
@@ -159,5 +175,7 @@ def build_rlvr_hf_dataset(data: list, require_ground_truth: bool = True):
         "prompt": [build_prompt(item["question"]) for item in data],
         "ground_truth": [item.get("answer") for item in data],
         "reference_formula": [get_solution(item) for item in data],
+        # untuk structure-aware reward (p2): kode referensi sbg acuan struktur
+        "reference_code": [get_code(item) for item in data],
     }
     return HFDataset.from_dict(records)

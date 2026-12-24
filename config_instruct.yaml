@@ -24,7 +24,7 @@ lora:
   bias: "none"
 
 data:
-  # Data BERSIH: 23.970 item (dari 29.164). Kunci jawaban = eksekusi kode contoh
+  # Data BERSIH: 22.290 item (dari 29.164). Kunci jawaban = eksekusi kode contoh
   # APA ADANYA (dataset tidak diubah); item ill-posed & rusak sudah disaring.
   # Lihat scripts/finalize_ground_truth.py + data/gt_final_audit.json.
   # JANGAN kembali ke resocratic_29k.json: tak punya kunci -> reward buta.

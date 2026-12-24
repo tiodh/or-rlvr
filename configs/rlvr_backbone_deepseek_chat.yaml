@@ -1,0 +1,59 @@
+# Backbone check, DeepSeek-LLM-7B-Chat. Run with MODEL_FAMILY=deepseek.
+# Reward graded_value: max(0, 1 - relative error). 677 prompts (01_training_data/refilter_mixed.py).
+# 1,000 steps, 8 rollouts per prompt, temperature 0.9, no KL term.
+model:
+  name: deepseek-ai/deepseek-llm-7b-chat
+  max_seq_length: 4096
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_compute_dtype: bfloat16
+  bnb_4bit_use_double_quant: true
+lora:
+  r: 64
+  lora_alpha: 128
+  use_rslora: true
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+  lora_dropout: 0.05
+  bias: none
+data:
+  resocratic_path: ./data/resocratic_29k_final.json
+  filter_pass_rate_threshold: 0.8
+  filter_k_samples: 10
+  train_split: 0.95
+  val_split: 0.05
+rlvr:
+  output_dir: ./checkpoints/rl_graded_deepseek_chat
+  from_base: false
+  sft_checkpoint: ./checkpoints/sft_deepseek_chat/final
+  prompt_path: ./data/rlvr_prompts_mixed.json
+  num_steps: 1000
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 8
+  learning_rate: 1.0e-6
+  num_generations: 8
+  temperature: 0.9
+  max_completion_length: 2048
+  use_vllm: true
+  vllm_mode: colocate
+  vllm_gpu_memory_utilization: 0.40
+  vllm_enable_sleep_mode: true
+  vllm_max_model_length: 3072
+  save_steps: 50
+  logging_steps: 10
+  beta: 0.0
+  vllm_tag: graded_deepseek_chat
+reward:
+  timeout_seconds: 10
+  tolerance: 1.0e-06
+reward_type: graded_value
+evaluation:
+  benchmarks: []
+  output_dir: ./results
+  num_samples: null
+  max_new_tokens: 8192
+  pass_at_k: 1
+  backend: vllm
+system:
+  cpu_affinity: "0-11"
+  num_cpu_workers: 4
